@@ -160,6 +160,21 @@ const CalorieTracker: React.FC = () => {
     await deleteDoc(doc(db, "health_logs", log.id));
   };
 
+  const moveLog = async (log: HealthLog, dir: -1 | 1) => {
+    if (!log.id) return;
+    const idx = dayLogs.findIndex(l => l.id === log.id);
+    const other = dayLogs[idx + dir];
+    if (!other?.id) return;
+    const a = log.sortOrder ?? 0;
+    const b = other.sortOrder ?? 0;
+    if (a === b) {
+      await updateDoc(doc(db, "health_logs", log.id), { sortOrder: b + dir });
+      return;
+    }
+    await updateDoc(doc(db, "health_logs", log.id), { sortOrder: b });
+    await updateDoc(doc(db, "health_logs", other.id), { sortOrder: a });
+  };
+
   const doUndo = async () => {
     if (!undoOp) return;
     if (undoOp.wasNew) {
@@ -290,13 +305,15 @@ const CalorieTracker: React.FC = () => {
         <div className="bg-white rounded-[2rem] shadow-xl shadow-gray-200/50 p-5">
           <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Log — {fmtDate(selectedDate)}</span>
           <div className="divide-y divide-gray-50 mt-2">
-            {dayLogs.map(l => (
+            {dayLogs.map((l, i) => (
               <div key={l.id} className="flex items-center justify-between py-3 gap-2">
                 <div className="min-w-0">
                   <div className="font-bold text-sm truncate">{l.food}{(l.count || 1) > 1 && <span className="ml-2 text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">x{l.count}</span>}</div>
                   <div className="text-[11px] font-bold text-gray-400">{l.calories} KCAL · {l.protein || 0}G PROTEIN</div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button onClick={() => moveLog(l, -1)} disabled={i === 0} className="w-8 h-8 rounded-full bg-gray-50 text-gray-600 font-bold active:scale-95 disabled:opacity-25">↑</button>
+                  <button onClick={() => moveLog(l, 1)} disabled={i === dayLogs.length - 1} className="w-8 h-8 rounded-full bg-gray-50 text-gray-600 font-bold active:scale-95 disabled:opacity-25">↓</button>
                   <button onClick={() => changeCount(l, -1)} className="w-8 h-8 rounded-full bg-gray-50 text-gray-600 font-bold active:scale-95">−</button>
                   <button onClick={() => changeCount(l, 1)} className="w-8 h-8 rounded-full bg-gray-50 text-gray-600 font-bold active:scale-95">+</button>
                   <button onClick={() => removeLog(l)} className="w-8 h-8 rounded-full bg-gray-50 text-gray-300 hover:text-red-500 font-bold active:scale-95">✕</button>
