@@ -96,24 +96,6 @@ const CalorieTracker: React.FC = () => {
     return net;
   }, [logs, selectedDate]);
 
-  // Your staples: most frequently logged foods, with per-unit values.
-  const staples = useMemo(() => {
-    const map = new Map<string, { name: string; unitCal: number; unitPro: number; days: number }>();
-    logs.filter(l => l.type === 'food' && l.food !== MAX_FILL_LABEL).forEach(l => {
-      const key = l.food.toLowerCase();
-      const count = l.count || 1;
-      const entry = map.get(key);
-      if (entry) entry.days += 1;
-      else map.set(key, {
-        name: l.food,
-        unitCal: Math.round(l.calories / count),
-        unitPro: Math.round((l.protein || 0) / count),
-        days: 1
-      });
-    });
-    return [...map.values()].sort((a, b) => b.days - a.days).slice(0, 8);
-  }, [logs]);
-
   const searchResults = useMemo(() => {
     const s = search.trim().toLowerCase();
     if (!s) return [];
@@ -304,18 +286,31 @@ const CalorieTracker: React.FC = () => {
           <button onClick={fillToMax} className="mt-4 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-blue-600">Fill to max</button>
         </div>
 
-        {/* QUICK ADD */}
+        {/* TODAY'S LOG */}
         <div className="bg-white rounded-[2rem] shadow-xl shadow-gray-200/50 p-5">
-          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Quick add — your staples</span>
-          <div className="flex flex-wrap gap-2 mt-3">
-            {staples.map(s => (
-              <button key={s.name} onClick={() => addFood(s.name, s.unitCal, s.unitPro)}
-                className="px-4 py-2.5 rounded-full bg-gray-50 hover:bg-blue-600 hover:text-white active:scale-95 transition-all text-sm font-bold text-gray-700">
-                {s.name} <span className="text-blue-600 font-black">{s.unitCal}</span>
-              </button>
+          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Log — {fmtDate(selectedDate)}</span>
+          <div className="divide-y divide-gray-50 mt-2">
+            {dayLogs.map(l => (
+              <div key={l.id} className="flex items-center justify-between py-3 gap-2">
+                <div className="min-w-0">
+                  <div className="font-bold text-sm truncate">{l.food}{(l.count || 1) > 1 && <span className="ml-2 text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">x{l.count}</span>}</div>
+                  <div className="text-[11px] font-bold text-gray-400">{l.calories} KCAL · {l.protein || 0}G PROTEIN</div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button onClick={() => changeCount(l, -1)} className="w-8 h-8 rounded-full bg-gray-50 text-gray-600 font-bold active:scale-95">−</button>
+                  <button onClick={() => changeCount(l, 1)} className="w-8 h-8 rounded-full bg-gray-50 text-gray-600 font-bold active:scale-95">+</button>
+                  <button onClick={() => removeLog(l)} className="w-8 h-8 rounded-full bg-gray-50 text-gray-300 hover:text-red-500 font-bold active:scale-95">✕</button>
+                </div>
+              </div>
             ))}
-            {staples.length === 0 && <span className="text-sm text-gray-400">Your most-logged foods will appear here.</span>}
+            {loaded && dayLogs.length === 0 && <p className="py-6 text-center text-sm text-gray-400">Nothing logged yet. Quick-add above, or tell Muse.</p>}
+            {!loaded && <p className="py-6 text-center text-sm text-gray-400">Loading…</p>}
           </div>
+        </div>
+
+        {/* ADD FOOD */}
+        <div className="bg-white rounded-[2rem] shadow-xl shadow-gray-200/50 p-5">
+          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Add food</span>
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search all foods…"
             className="w-full mt-4 bg-gray-50 rounded-2xl px-4 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-600" />
           {searchResults.length > 0 && (
@@ -341,28 +336,6 @@ const CalorieTracker: React.FC = () => {
             className="w-full mt-3 bg-blue-600 disabled:bg-gray-200 text-white rounded-2xl py-3.5 font-black text-xs uppercase tracking-widest active:scale-[0.98] transition-all">
             Add food
           </button>
-        </div>
-
-        {/* TODAY'S LOG */}
-        <div className="bg-white rounded-[2rem] shadow-xl shadow-gray-200/50 p-5">
-          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Log — {fmtDate(selectedDate)}</span>
-          <div className="divide-y divide-gray-50 mt-2">
-            {dayLogs.map(l => (
-              <div key={l.id} className="flex items-center justify-between py-3 gap-2">
-                <div className="min-w-0">
-                  <div className="font-bold text-sm truncate">{l.food}{(l.count || 1) > 1 && <span className="ml-2 text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">x{l.count}</span>}</div>
-                  <div className="text-[11px] font-bold text-gray-400">{l.calories} KCAL · {l.protein || 0}G PROTEIN</div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button onClick={() => changeCount(l, -1)} className="w-8 h-8 rounded-full bg-gray-50 text-gray-600 font-bold active:scale-95">−</button>
-                  <button onClick={() => changeCount(l, 1)} className="w-8 h-8 rounded-full bg-gray-50 text-gray-600 font-bold active:scale-95">+</button>
-                  <button onClick={() => removeLog(l)} className="w-8 h-8 rounded-full bg-gray-50 text-gray-300 hover:text-red-500 font-bold active:scale-95">✕</button>
-                </div>
-              </div>
-            ))}
-            {loaded && dayLogs.length === 0 && <p className="py-6 text-center text-sm text-gray-400">Nothing logged yet. Quick-add above, or tell Muse.</p>}
-            {!loaded && <p className="py-6 text-center text-sm text-gray-400">Loading…</p>}
-          </div>
         </div>
 
         {/* WEIGHT */}
